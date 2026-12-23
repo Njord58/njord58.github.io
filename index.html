@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ahmet Emirhan (Njord) Eldemir | 3D CV</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" as="image" href="TemplateData/loading.webp">
+  <style>
+    html, body { height: 100%; margin: 0; background: #22262a; color: #ece7da; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; background: #22262a; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .loader { position: fixed; inset: 0; overflow: hidden; background: #22262a; transition: opacity .5s; }
+    .loader.done { opacity: 0; pointer-events: none; }
+    /* 16:9 sahne pencereyi kaplar; çubuk, görseldeki çubuğun tam üzerine oturur. */
+    .stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); aspect-ratio: 16 / 9; width: max(100vw, 177.78vh); background: url("TemplateData/loading.webp") center / 100% 100%; }
+    /* Ad, görseldeki simgenin üstünde durur. */
+    .name { position: absolute; left: 50%; bottom: 67%; transform: translateX(-50%); width: min(92vw, 900px); margin: 0; text-align: center; text-wrap: balance; font-size: clamp(26px, 3.2vw, 46px); font-weight: 600; line-height: 1.15; }
+    .bar { position: absolute; left: 29.1%; top: 47.2%; width: 41.8%; height: 5.6%; box-sizing: border-box; padding: .45%; border: 2px solid #3db5ac; border-radius: 99px; background: #26292e; }
+    .fill { width: 0; height: 100%; min-width: 2%; border-radius: 99px; background: #3db5ac; transition: width .2s; }
+    .status { position: absolute; left: 50%; top: 54.5%; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .notice { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 32px)); padding: 14px 18px; background: #2e3136; border: 1px solid #8c8667; }
+    .notice.low { top: auto; bottom: 16px; }
+    .notice[hidden] { display: none; }
+    .notice button { display: block; margin-top: 10px; padding: 6px 14px; font: inherit; color: inherit; background: none; border: 1px solid #8c8667; cursor: pointer; }
+    .notice button:focus-visible { outline: 2px solid #3db5ac; outline-offset: 2px; }
+    @media (max-height: 480px) {
+      .notice.low:not([hidden]) { display: flex; align-items: center; gap: 14px; bottom: 8px; padding: 8px 14px; font-size: 14px; }
+      .notice.low button { margin: 0; }
+    }
+    /* Dikey ekran: görseldeki çubuk ekrana sığmaz, düz zemin üzerinde kendi çubuğumuz. */
+    @media (max-aspect-ratio: 1/1) {
+      .stage { width: 100vw; height: 100vh; aspect-ratio: auto; background: none; }
+      .name { bottom: 56%; }
+      .bar { left: 10%; width: 80%; height: 24px; padding: 4px; }
+      .status { top: calc(47.2% + 34px); }
+    }
+    @media (prefers-reduced-motion: reduce) { .loader, .fill { transition: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1" aria-label="Njord 3D etkileşimli CV sahnesi"></canvas>
+  <div class="loader" id="loader">
+    <div class="stage">
+      <h1 class="name">Ahmet Emirhan (Njord) Eldemir</h1>
+      <div class="bar" id="bar" role="progressbar" aria-label="Yükleniyor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill" id="fill"></div></div>
+      <div class="status" id="status">Yükleniyor</div>
+    </div>
+  </div>
+  <div class="notice" id="notice" role="alert" hidden><span id="notice-text"></span><button type="button" id="notice-close">Kapat</button></div>
+  <noscript>Bu sayfa için JavaScript gerekli.</noscript>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var canvas = $("unity-canvas"), started = performance.now(), failed = false;
+
+      function notice(text, closable) {
+        $("notice-text").textContent = text;
+        $("notice-close").hidden = !closable;
+        $("notice").classList.toggle("low", !!closable); // ipucu altta durur, adı kapatmaz
+        $("notice").hidden = false;
+      }
+      $("notice-close").onclick = function () { $("notice").hidden = true; };
+
+      function fail(text) { failed = true; $("status").textContent = "Yüklenemedi"; notice(text, false); }
+
+      if (!document.createElement("canvas").getContext("webgl2")) {
+        fail("Tarayıcınız WebGL 2 desteklemiyor veya donanım hızlandırma kapalı. Güncel bir Chrome, Edge, Firefox ya da Safari ile deneyin.");
+        return;
+      }
+      if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)))
+        notice("En iyi görünüm bilgisayarda. Telefonda ekranı yan çevirin; tek parmakla döndürün, iki parmakla yakınlaştırın, eşyalara dokunun.", true);
+
+      var buildUrl = "Build";
+      var config = {
+        dataUrl: buildUrl + "/WebGL_Gzip.data.unityweb",
+        frameworkUrl: buildUrl + "/WebGL_Gzip.framework.js.unityweb",
+        codeUrl: buildUrl + "/WebGL_Gzip.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "Njord 3D CV",
+        productVersion: "0.1.0",
+        // Yüksek yoğunluklu ekranlarda GPU yükünü sınırla
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+        showBanner: function (msg, type) {
+          console[type === "error" ? "error" : "warn"]("[Unity] " + msg);
+          if (type === "error" && !failed) fail("Sahne yüklenirken bir sorun oluştu. Sayfayı yenileyip tekrar deneyin.");
+        }
+      };
+
+      function downloadedMB() {
+        var sum = 0;
+        performance.getEntriesByType("resource").forEach(function (e) { sum += e.transferSize || 0; });
+        return sum / 1048576;
+      }
+
+      var script = document.createElement("script");
+      script.src = buildUrl + "/WebGL_Gzip.loader.js";
+      script.onerror = function () { fail("Sahne dosyaları bulunamadı. Bağlantınızı kontrol edip sayfayı yenileyin."); };
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (p) {
+          if (failed) return;
+          var pct = Math.round(p * 100);
+          $("fill").style.width = pct + "%";
+          $("bar").setAttribute("aria-valuenow", pct);
+          // Unity 0.9'a kadar indirir, sonrası başlatma
+          $("status").textContent = p < 0.9 ? "Yükleniyor %" + pct : "Sahne hazırlanıyor";
+        }).then(function (instance) {
+          window.unityInstance = instance;
+          window.njordLoad = { sureSn: +((performance.now() - started) / 1000).toFixed(2), indirilenMB: +downloadedMB().toFixed(2) };
+          console.log("[Njord] Yükleme: " + JSON.stringify(window.njordLoad) + " (0 MB: tarayıcı önbelleğinden)");
+          $("loader").classList.add("done");
+          setTimeout(function () { $("loader").remove(); }, 600);
+          canvas.focus();
+        }).catch(function (e) {
+          console.error(e);
+          if (!failed) fail("Sahne başlatılamadı. Tarayıcıyı yeniden başlatıp tekrar deneyin.");
+        });
+      };
+      document.body.appendChild(script);
+    })();
+  </script>
+</body>
+</html>
