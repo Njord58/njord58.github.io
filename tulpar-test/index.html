@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101F27">
+<!-- Telefona uygulama gibi yüklenebilsin -->
+<link rel="manifest" href="tulpar.webmanifest">
+<link rel="icon" type="image/png" href="ikon-192.png">
+<link rel="apple-touch-icon" href="ikon-iphone.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tulpar Test">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Tulpar</title>
+<style>
+html, body { margin: 0; height: 100%; background: #101F27; overflow: hidden; }
+/* Çentikli telefonda oyun çentiğin altına girmez. */
+#oyun { --s: env(safe-area-inset-left, 0px); --g: env(safe-area-inset-right, 0px); --u: env(safe-area-inset-top, 0px); --a: env(safe-area-inset-bottom, 0px);
+  position: fixed; left: var(--s); top: var(--u); width: calc(100% - var(--s) - var(--g)); height: calc(100% - var(--u) - var(--a)); display: block; touch-action: none; outline: none; }
+#bekle { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #101F27; color: #EEE8DA; font: 18px system-ui, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+#bekle b { font: 56px Georgia, serif; }
+#oluk { width: min(320px, 70vw); height: 10px; border-radius: 5px; background: #22343D; overflow: hidden; }
+#dolu { width: 0; height: 100%; background: #E0A263; transition: width .2s; }
+</style>
+</head>
+<body>
+<canvas id="oyun" tabindex="-1"></canvas>
+<div id="bekle"><b>Tulpar</b><div id="oluk"><div id="dolu"></div></div><span id="durum">Yükleniyor</span></div>
+<script src="gonder.js"></script>
+<script>
+var bekle = document.getElementById("bekle"), dolu = document.getElementById("dolu"), durum = document.getElementById("durum");
+function hata() { bekle.style.display = "flex"; durum.textContent = "Oyun açılamadı. Sayfayı yenilemeyi ya da başka bir tarayıcıyı dene."; }
+var ayar = {
+  dataUrl: "Build/Tulpar-web.data.unityweb",
+  frameworkUrl: "Build/Tulpar-web.framework.js.unityweb",
+  codeUrl: "Build/Tulpar-web.wasm.unityweb",
+  streamingAssetsUrl: "StreamingAssets",
+  companyName: "Tulpar",
+  productName: "Tulpar",
+  productVersion: "1.0",
+  devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  showBanner: function (mesaj, tur) { if (tur === "error") hata(); console.log(mesaj); }
+};
+var y = document.createElement("script");
+y.src = "Build/Tulpar-web.loader.js";
+y.onerror = hata;
+y.onload = function () {
+  createUnityInstance(document.getElementById("oyun"), ayar, function (oran) { dolu.style.width = 100 * oran + "%"; })
+    .then(function () { bekle.style.display = "none"; if (saklar && saklar.controller) saklar.controller.postMessage("tamamla"); }).catch(hata);
+};
+function basla() {
+  if (y.parentNode) return;
+  // Dosyaları internetsiz.js saklıyorsa Unity ikinci bir kopya tutmasın.
+  if (saklar && saklar.controller) ayar.cacheControl = function () { return "no-store"; };
+  document.body.appendChild(y);
+}
+// İnternetsiz oynama: ilk açılışta internetsiz.js hazır olunca indirme başlar, böylece dosyalar iki kez inmez.
+// Tarayıcı izin vermezse ya da gecikirse oyun yine açılır.
+var saklar = navigator.serviceWorker;
+if (saklar) saklar.register("internetsiz.js").catch(basla);
+if (!saklar || saklar.controller) basla();
+else { saklar.addEventListener("controllerchange", basla); setTimeout(basla, 3000); }
+// Yüklü uygulamada kayıtlar ve oyun dosyaları yer açmak için silinmesin.
+if (matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches && navigator.storage && navigator.storage.persist) navigator.storage.persist();
+// Telefonda ilk dokunuşta tam ekran: tarayıcının çubukları gizlenir, tahta büyür. Çıkan oyuncu bir daha zorlanmaz.
+// iPhone tarayıcıları buna izin vermez, orada oyun sayfanın içinde kalır.
+// Yüklü uygulama zaten tam ekran açılır.
+if (!matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) {
+  document.addEventListener("pointerup", function () {
+    var k = document.documentElement;
+    if (!document.fullscreenElement && k.requestFullscreen) k.requestFullscreen({ navigationUI: "hide" }).catch(function () { });
+  }, { once: true, capture: true });
+}
+</script>
+</body>
+</html>

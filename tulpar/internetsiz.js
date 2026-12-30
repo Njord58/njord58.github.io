@@ -6,7 +6,8 @@
 var DOSYALAR = ["./", "tulpar.webmanifest", "ikon-192.png", "ikon-512.png", "ikon-dolu-512.png", "ikon-iphone.png",
   "Build/Tulpar-web.loader.js", "Build/Tulpar-web.data.unityweb", "Build/Tulpar-web.framework.js.unityweb", "Build/Tulpar-web.wasm.unityweb"
 ].map(function (d) { return new URL(d, self.registration.scope).href; });
-var DEFTER = "tulpar-defter", BEKLEME = 4000;
+// Aynı sitede oyunun başka bir kopyası da durabilir (test sürümü): kopyalar klasör adıyla ayrılır, birbirini silmez.
+var DEFTER = "tulpar-defter", ON = "tulpar-" + new URL(self.registration.scope).pathname + "-", BEKLEME = 4000;
 var acilis = null; // Bu açılışta dosyaların nereden verileceği
 
 self.addEventListener("install", function () { self.skipWaiting(); });
@@ -35,7 +36,7 @@ async function sitedeki(sure) {
       return kimlik(y);
     }));
     var ozet = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(k.join())));
-    return { ad: "tulpar-" + Array.from(ozet.slice(0, 8)).join("-"), kimlikler: k };
+    return { ad: ON + Array.from(ozet.slice(0, 8)).join("-"), kimlikler: k };
   } catch (e) { return null; } finally { clearTimeout(saat); }
 }
 
@@ -75,8 +76,9 @@ async function tamamla() {
   }
   await (await caches.open(DEFTER)).put(self.registration.scope, new Response(JSON.stringify(a.yeni)));
   acilis = Promise.resolve({ eski: a.yeni, yeni: null });
-  var hepsi = await caches.keys();
-  await Promise.all(hepsi.filter(function (c) { return c.indexOf("tulpar-") === 0 && c !== DEFTER && c !== a.yeni.ad; }).map(function (c) { return caches.delete(c); }));
+  // Defterde yazılı kopyalar kullanımdadır. Bu klasörün öteki kopyaları ve klasör adı taşımayan ilk sürümün artıkları silinir.
+  var defter = await caches.open(DEFTER), dolu = await Promise.all((await defter.keys()).map(async function (k) { return (await (await defter.match(k)).json()).ad; }));
+  await Promise.all((await caches.keys()).filter(function (c) { return (c.indexOf(ON) === 0 || /^tulpar-\d/.test(c)) && dolu.indexOf(c) < 0; }).map(function (c) { return caches.delete(c); }));
 }
 
 function adres(url) { return url.split(/[?#]/)[0].replace(/\/index\.html$/, "/"); }
